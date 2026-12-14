@@ -19,20 +19,15 @@ Teams.OnPlayerChangeTeam.Add(function (player) {
   player.Spawns.Spawn();
 });
 
-import { Timers, MapEditor, Players, Ui, BuildBlocksSet } from 'pixel_combats/room';
 
-const first = 400; // потом 101, 201, 301
+import { Timers, MapEditor, Players, Ui, Build, BuildBlocksSet } from 'pixel_combats/room';
+
+Build.GetContext().FlyEnable.Value = true;
+
+const COLS = 30, ROWS = 22;
 let corner = null;
-let placed = false;
+let row = -1;
 const test = Timers.GetContext().Get('Test');
-
-function cell(k) {
-  return {
-    x: corner.x + (k % 10) * 2,
-    y: corner.y + 18 - Math.floor(k / 10) * 2,
-    z: corner.z + 6
-  };
-}
 
 test.OnTimer.Add(function () {
   if (!corner) {
@@ -41,27 +36,27 @@ test.OnTimer.Add(function () {
     }
     if (!corner) return;
   }
+  const z = corner.z + 6;
+  const top = corner.y + ROWS;
 
-  if (!placed) {
-    const z = corner.z + 6;
-    MapEditor.SetBlockRange(corner.x, corner.y, z, corner.x + 18, corner.y + 20, z, 0);
-    for (let k = 0; k < 100; k++) {
-      const c = cell(k);
-      MapEditor.SetBlock(c.x, c.y, c.z, first + k);
-    }
-    // синяя метка над первым номером
-    MapEditor.SetBlock(corner.x, corner.y + 20, z, BuildBlocksSet.Blue.GetByIndex(0));
-    placed = true;
+  if (row === -1) {
+    MapEditor.SetBlockRange(corner.x - 2, corner.y + 1, z, corner.x + COLS - 1, top + 2, z, 0);
+    const blue = BuildBlocksSet.Blue.GetByIndex(0);
+    // метки: сверху каждый 5-й столбец, слева каждый 5-й ряд
+    for (let c = 0; c < COLS; c += 5) MapEditor.SetBlock(corner.x + c, top + 2, z, blue);
+    for (let r = 0; r < ROWS; r += 5) MapEditor.SetBlock(corner.x - 2, top - r, z, blue);
+    row = 0;
     return;
   }
 
-  let count = 0;
-  for (let k = 0; k < 100; k++) {
-    const c = cell(k);
-    if (MapEditor.GetBlockId(c.x, c.y, c.z) !== 0) count++;
+  for (let n = 0; n < 3 && row < ROWS; n++, row++) {
+    for (let c = 0; c < COLS; c++) {
+      MapEditor.SetBlock(corner.x + c, top - row, z, row * COLS + c + 1);
+    }
   }
-  Ui.GetContext().Hint.Value = 'Блоки ' + first + '–' + (first + 99) + ': ' + count;
-  test.Stop();
+  if (row === ROWS) {
+    Ui.GetContext().Hint.Value = 'Готово: номера 1–660';
+    test.Stop();
+  }
 });
-
 test.RestartLoop(1);
