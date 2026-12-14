@@ -1,0 +1,13 @@
+
+{
+  "ApiVersion": 2,
+  "Name": "Мой первый режим",
+  "Description": "Мой первый пользовательский режим",
+  "StartClientVersion": 733,
+  "MapLists": [
+    {
+      "MapListId": 324,
+      "Name": "Официальные карты"
+    }
+  ]
+}
