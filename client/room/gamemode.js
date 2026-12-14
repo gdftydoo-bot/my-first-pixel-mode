@@ -19,14 +19,22 @@ Teams.OnPlayerChangeTeam.Add(function (player) {
   player.Spawns.Spawn();
 });
 
-import { Timers, MapEditor, Players, BuildBlocksSet } from 'pixel_combats/room';
+import { Timers, MapEditor, Players, Ui, BuildBlocksSet } from 'pixel_combats/room';
 
+const first = 400; // потом 101, 201, 301
 let corner = null;
-let step = 0;
-const anim = Timers.GetContext().Get('Anim');
+let placed = false;
+const test = Timers.GetContext().Get('Test');
 
-anim.OnTimer.Add(function () {
-  // стена ставится рядом с первым живым игроком
+function cell(k) {
+  return {
+    x: corner.x + (k % 10) * 2,
+    y: corner.y + 18 - Math.floor(k / 10) * 2,
+    z: corner.z + 6
+  };
+}
+
+test.OnTimer.Add(function () {
   if (!corner) {
     for (const player of Players.All) {
       if (player.IsAlive) { corner = player.PositionIndex; break; }
@@ -34,16 +42,26 @@ anim.OnTimer.Add(function () {
     if (!corner) return;
   }
 
-  const blue = BuildBlocksSet.Blue.GetByIndex(0);
-  const red = BuildBlocksSet.Red.GetByIndex(0);
-  const z = corner.z + 4;
-
-  for (let i = 0; i < 10; i++) {
-    const block = Math.floor((i + step) / 2) % 2 === 0 ? blue : red;
-    const x = corner.x + i;
-    MapEditor.SetBlockRange(x, corner.y, z, x, corner.y + 9, z, block);
+  if (!placed) {
+    const z = corner.z + 6;
+    MapEditor.SetBlockRange(corner.x, corner.y, z, corner.x + 18, corner.y + 20, z, 0);
+    for (let k = 0; k < 100; k++) {
+      const c = cell(k);
+      MapEditor.SetBlock(c.x, c.y, c.z, first + k);
+    }
+    // синяя метка над первым номером
+    MapEditor.SetBlock(corner.x, corner.y + 20, z, BuildBlocksSet.Blue.GetByIndex(0));
+    placed = true;
+    return;
   }
-  step++;
+
+  let count = 0;
+  for (let k = 0; k < 100; k++) {
+    const c = cell(k);
+    if (MapEditor.GetBlockId(c.x, c.y, c.z) !== 0) count++;
+  }
+  Ui.GetContext().Hint.Value = 'Блоки ' + first + '–' + (first + 99) + ': ' + count;
+  test.Stop();
 });
 
-anim.RestartLoop(1);
+test.RestartLoop(1);
