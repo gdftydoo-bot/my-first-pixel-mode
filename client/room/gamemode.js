@@ -22,7 +22,6 @@ Teams.OnPlayerChangeTeam.Add(function (player) {
 Build.GetContext().FlyEnable.Value = true;
 
 import { MapEditor } from 'pixel_combats/room';
-import { IndexRange } from 'pixel_combats/basic';
 
 export function drawPigeon(player, options = {}) {
     const DIST = options.dist ?? 15;
@@ -89,48 +88,66 @@ export function drawPigeon(player, options = {}) {
 
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-    // --- 1) 100x100 ID блоков из 50x50 ---
+    // 1. Создание сетки 100x100
     const grid = Array.from({ length: 100 }, () => new Array(100));
+
     for (let r = 0; r < 50; r++) {
         const row = (BASE50[r] || '').padEnd(50, '0').slice(0, 50);
+
         for (let c = 0; c < 50; c++) {
             const v = parseInt(row[c], 10) || 0;
+
             for (let dr = 0; dr < 2; dr++) {
                 for (let dc = 0; dc < 2; dc++) {
                     let val = v;
+
                     if (USE_FEATHER_TEXTURE && v >= 1 && v <= 5) {
-                        const streak = ((r * 3 + c * 2) % 3 === 0) ? 1 : (((r + c * 3) % 4 === 0) ? -1 : 0);
-                        const sub = (dr === 0 && dc === 0) ? streak
-                                  : (dr === 0 && dc === 1) ? -(((r + c) & 1) ? 1 : 0)
-                                  : (dr === 1 && dc === 0) ? (((r * 2 + c) & 1) ? 1 : 0)
-                                  : -streak;
+                        const streak =
+                            ((r * 3 + c * 2) % 3 === 0) ? 1 :
+                            (((r + c * 3) % 4 === 0) ? -1 : 0);
+
+                        const sub =
+                            (dr === 0 && dc === 0) ? streak :
+                            (dr === 0 && dc === 1) ? -(((r + c) & 1) ? 1 : 0) :
+                            (dr === 1 && dc === 0) ? (((r * 2 + c) & 1) ? 1 : 0) :
+                            -streak;
+
                         val = clamp(v + sub, 1, 5);
                     } else if (v === 6) {
                         val = (dr === 1 && dc === 1) ? 5 : 6;
                     }
-                    grid[r * 2 + dr][c * 2 + dc] = PALETTE[String(val)] ?? PALETTE['0'];
+
+                    grid[r * 2 + dr][c * 2 + dc] =
+                        PALETTE[String(val)] ?? PALETTE['0'];
                 }
             }
         }
     }
 
-    // --- 2) ориентация: безопасный fallback, если LookDirection нет ---
+    // 2. Получение позиции и направления взгляда
     const pos = player.Position || { x: 0, y: 0, z: 0 };
     let ld = player.LookDirection;
+
     if (!ld || typeof ld.x !== 'number' || typeof ld.z !== 'number') {
-        // запасной вариант: использовать свойство-ориентир, если оно есть
         const props = player.Properties;
+
         if (props && props.Get) {
             const p = props.Get('LookDir');
+
             if (p && typeof p.Value === 'string') {
-                try { const j = JSON.parse(p.Value); if (j && typeof j.x === 'number') ld = j; } catch (_) {}
+                try {
+                    const j = JSON.parse(p.Value);
+                    if (j && typeof j.x === 'number') ld = j;
+                } catch (_) {}
             }
         }
-        if (!ld) ld = { x: 1, y: 0, z: 0 }; // по умолчанию смотрим в +X
+
+        if (!ld) ld = { x: 1, y: 0, z: 0 };
     }
 
     const yaw = Math.atan2(ld.z, ld.x);
     const dir = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
+
     const fx = Math.round(Math.cos(dir));
     const fz = Math.round(Math.sin(dir));
 
@@ -138,29 +155,58 @@ export function drawPigeon(player, options = {}) {
     const baseZ = Math.round(pos.z + fz * DIST);
     const baseY = Math.round(pos.y + CENTER_Y);
 
-    const alongX = (fx === 0); // плоскость параллельна X, если смотрим вдоль Z
+    const alongX = (fx === 0);
 
-    // --- 3) постановка блоками, горизонтальные серии — через SetBlockRange ---
+    // 3. Постановка блоков
     for (let row = 0; row < 100; row++) {
         const y = baseY + (49 - row);
+
         let c = 0;
+
         while (c < 100) {
             const id = grid[row][c];
+
             let c2 = c + 1;
-            while (c2 < 100 && grid[row][c2] === id) c2++;
-            const len = c2 - c;
+
+            while (c2 < 100 && grid[row][c2] === id) {
+                c2++;
+            }
 
             if (alongX) {
                 let xStart, xEnd;
-                if (fz > 0) { xStart = baseX - c2 + 1; xEnd = baseX - c + 1; }
-                else        { xStart = baseX + c;      xEnd = baseX + c2; }
-                MapEditor.SetBlockRange(new IndexRange(xStart, y, baseZ, xEnd, y + 1, baseZ + 1), id);
+
+                if (fz > 0) {
+                    xStart = baseX - c2 + 1;
+                    xEnd = baseX - c + 1;
+                } else {
+                    xStart = baseX + c;
+                    xEnd = baseX + c2;
+                }
+
+                MapEditor.SetBlockRange(
+                    xStart, y, baseZ,
+                    xEnd - 1, y, baseZ,
+                    id
+                );
+
             } else {
                 let zStart, zEnd;
-                if (fx > 0) { zStart = baseZ + c;      zEnd = baseZ + c2; }
-                else        { zStart = baseZ - c2 + 1; zEnd = baseZ - c + 1; }
-                MapEditor.SetBlockRange(new IndexRange(baseX, y, zStart, baseX + 1, y + 1, zEnd), id);
+
+                if (fx > 0) {
+                    zStart = baseZ + c;
+                    zEnd = baseZ + c2;
+                } else {
+                    zStart = baseZ - c2 + 1;
+                    zEnd = baseZ - c + 1;
+                }
+
+                MapEditor.SetBlockRange(
+                    baseX, y, zStart,
+                    baseX, y, zEnd - 1,
+                    id
+                );
             }
+
             c = c2;
         }
     }
