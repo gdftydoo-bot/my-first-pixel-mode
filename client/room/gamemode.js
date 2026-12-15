@@ -211,3 +211,13 @@ export function drawPigeon(player, options = {}) {
         }
     }
 }
+
+// Нарисовать перед игроком, который уже находится в комнате
+if (Players.All.length > 0) {
+    drawPigeon(Players.All[0]);
+}
+
+// Нарисовать перед игроком, который подключится позже
+Players.OnPlayerConnected.Add((player) => {
+    drawPigeon(player);
+});
